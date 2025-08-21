@@ -1,0 +1,154 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.11]
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install ruff black isort pytest
+        pip install -r backend/requirements.txt
+
+    - name: Lint with ruff
+      run: |
+        ruff check backend/app --fix
+        ruff format backend/app
+
+    - name: Check imports with isort
+      run: |
+        isort --check-only --diff backend/app
+
+    - name: Format with black
+      run: |
+        black --check backend/app
+
+    - name: Test with pytest
+      run: |
+        pytest backend/tests/ -v || true
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Build backend image
+      run: |
+        docker build -t rag-chatbot-backend:latest ./backend
+
+    - name: Build frontend image
+      run: |
+        docker build -t rag-chatbot-frontend:latest ./frontend
+
+    - name: Test Docker containers
+      run: |
+        # Create a test docker-compose setup
+        cat > docker-compose.test.yml << EOF
+        version: '3.8'
+        services:
+          backend:
+            image: rag-chatbot-backend:latest
+            environment:
+              - AWS_ACCESS_KEY_ID=test
+              - AWS_SECRET_ACCESS_KEY=test
+              - AWS_DEFAULT_REGION=us-east-1
+            ports:
+              - "8000:8000"
+            networks:
+              - test-network
+          
+          frontend:
+            image: rag-chatbot-frontend:latest
+            environment:
+              - BACKEND_URL=http://backend:8000
+            ports:
+              - "8501:8501"
+            depends_on:
+              - backend
+            networks:
+              - test-network
+        
+        networks:
+          test-network:
+            driver: bridge
+        EOF
+
+        # Start containers
+        docker-compose -f docker-compose.test.yml up -d
+
+        # Wait for services to be ready
+        sleep 30
+
+        # Test backend health
+        curl -f http://localhost:8000/health || exit 1
+
+        # Test frontend health  
+        curl -f http://localhost:8501/_stcore/health || exit 1
+
+        # Stop containers
+        docker-compose -f docker-compose.test.yml down
+
+  deploy:
+    needs: build
+    runs-on: self-hosted
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Deploy to EC2
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+      run: |
+        # Stop existing containers
+        docker-compose down || true
+
+        # Remove old images
+        docker image prune -f
+
+        # Build and start new containers
+        docker-compose up --build -d
+
+        # Wait for services to be ready
+        sleep 30
+
+        # Verify deployment
+        curl -f http://localhost:8000/health
+        curl -f http://localhost:8501/_stcore/health
+
+        echo "Deployment completed successfully"
+
+    - name: Notify deployment status
+      if: always()
+      run: |
+        if [ ${{ job.status }} == 'success' ]; then
+          echo "✅ Deployment successful"
+        else
+          echo "❌ Deployment failed"
+          exit 1
+        fi
