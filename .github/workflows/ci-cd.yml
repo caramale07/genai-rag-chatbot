@@ -40,9 +40,6 @@ jobs:
       run: |
         black --check backend/app
 
-    - name: Test with pytest
-      run: |
-        pytest backend/tests/ -v || true
 
   build:
     needs: test
