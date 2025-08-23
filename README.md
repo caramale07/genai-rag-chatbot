@@ -318,4 +318,4 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 ---
 
-For questions or support, please open an issue or contact the maintainers.
+For questions or support, please contact me at fatulla@codage.az
