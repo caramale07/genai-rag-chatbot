@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # RAG Chatbot Setup Script
-# This script helps set up the RAG chatbot application
+# This script helps set up the RAG chatbot 
 
 set -e
 
