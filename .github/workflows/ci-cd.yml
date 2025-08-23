@@ -54,11 +54,11 @@ jobs:
 
     - name: Build backend image
       run: |
-        docker build -t rag-chatbot-backend:latest ./backend
+        sudo docker build -t rag-chatbot-backend:latest ./backend
 
     - name: Build frontend image
       run: |
-        docker build -t rag-chatbot-frontend:latest ./frontend
+        sudo docker build -t rag-chatbot-frontend:latest ./frontend
 
     - name: Test Docker containers
       run: |
@@ -94,7 +94,7 @@ jobs:
         EOF
 
         # Start containers
-        docker-compose -f docker-compose.test.yml up -d
+        sudo docker-compose -f docker-compose.test.yml up -d
 
         # Wait for services to be ready
         sleep 30
@@ -106,7 +106,7 @@ jobs:
         curl -f http://localhost:8501/_stcore/health || exit 1
 
         # Stop containers
-        docker-compose -f docker-compose.test.yml down
+        sudo docker-compose -f docker-compose.test.yml down
 
   deploy:
     needs: build
@@ -123,13 +123,13 @@ jobs:
         AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
       run: |
         # Stop existing containers
-        docker-compose down || true
+        sudo docker-compose down || true
 
         # Remove old images
-        docker image prune -f
+        sudo docker image prune -f
 
         # Build and start new containers
-        docker-compose up --build -d
+        sudo docker-compose up --build -d
 
         # Wait for services to be ready
         sleep 30
