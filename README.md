@@ -2,6 +2,10 @@
 
 A production-ready Retrieval-Augmented Generation (RAG) chatbot built with FastAPI, Streamlit, AWS Bedrock, and ChromaDB. This enterprise-level application demonstrates modern software architecture, containerization, and cloud deployment practices.
 
+## 🌟 Live Demo
+
+Try the chatbot live: **[http://18.207.19.42:8501/](http://18.207.19.42:8501/)**
+
 ## 🏗️ Architecture
 
 ```
